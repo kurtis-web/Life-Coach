@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model UserProfile {
+  id                   String   @id @default(uuid())
+  createdAt            DateTime @default(now())
+  displayName          String?
+  personalityProfileJson String @default("{}")
+}
+
+model Segment {
+  id        String  @id @default(uuid())
+  name      String
+  sortOrder Int
+  icon      String  @default("📌")
+
+  metrics   MetricDefinition[]
+  goals     Goal[]
+  actions   Action[]
+  risks     Risk[]
+}
+
+model MetricDefinition {
+  id        String  @id @default(uuid())
+  name      String
+  unit      String  @default("")
+  type      String  @default("number") // number | boolean | scale | text
+  direction String  @default("neutral") // higherBetter | lowerBetter | neutral
+  segmentId String?
+  segment   Segment? @relation(fields: [segmentId], references: [id])
+}
+
+model Goal {
+  id          String   @id @default(uuid())
+  segmentId   String
+  segment     Segment  @relation(fields: [segmentId], references: [id])
+  horizon     Int      // 1, 3, 5, 10, 20
+  title       String
+  description String   @default("")
+  type        String   @default("quant") // quant | qual
+  targetJson  String   @default("{}") // { metricId, targetValue, targetDate } or { successCriteria }
+  baselineJson String  @default("{}")
+  status      String   @default("active") // active | paused | done
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  milestones  Milestone[]
+  actions     Action[]
+}
+
+model Milestone {
+  id                  String   @id @default(uuid())
+  goalId              String
+  goal                Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title               String
+  dueDate             DateTime?
+  successCriteriaJson String   @default("{}")
+  status              String   @default("pending") // pending | in_progress | done
+  createdAt           DateTime @default(now())
+}
+
+model Action {
+  id           String   @id @default(uuid())
+  goalId       String?
+  goal         Goal?    @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  segmentId    String?
+  segment      Segment? @relation(fields: [segmentId], references: [id])
+  title        String
+  cadence      String   @default("one-time") // one-time | daily | weekly | custom
+  scheduleJson String   @default("{}")
+  nextDueAt    DateTime?
+  status       String   @default("active") // active | completed | skipped
+  createdAt    DateTime @default(now())
+}
+
+model CheckIn {
+  id                String   @id @default(uuid())
+  type              String   // daily | weekly
+  date              DateTime
+  metricEntriesJson String   @default("{}") // { metricId: value }
+  reflectionJson    String   @default("{}") // { wins, misses, blockers, mood, notes }
+  aiSummary         String   @default("")
+  createdAt         DateTime @default(now())
+}
+
+model Risk {
+  id              String   @id @default(uuid())
+  segmentId       String?
+  segment         Segment? @relation(fields: [segmentId], references: [id])
+  title           String
+  description     String   @default("")
+  likelihood      Int      @default(3) // 1-5
+  impact          Int      @default(3) // 1-5
+  indicatorsJson  String   @default("[]") // what to watch
+  mitigationsJson String   @default("[]") // plans + actions
+  reviewCadence   String   @default("weekly") // weekly | monthly
+  status          String   @default("active") // active | mitigated | watch
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
